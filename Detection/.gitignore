@@ -1,0 +1,17 @@
+# Secrets
+.env
+config.json
+
+# Downloads and generated files
+venv/
+__pycache__/
+insat_data/
+error_logs/
+site/
+run.log
+india_fire_map.html
+
+# Keep only the risk cells and the detection log from data/
+data/*
+!data/risk_cells.csv
+!data/log/

@@ -1,0 +1,16 @@
+
+{
+  "user_credentials": {"username/email": "", "password": ""},
+  "search_parameters": {
+    "datasetId": "3SIMG_L2P_FIR",
+    "boundingBox": "",
+    "gId": ""
+  },
+  "download_settings": {
+    "download_path": "insat_data",
+    "organize_by_date": false,
+    "skip_user_prompt": false,
+    "generate_error_log": false,
+    "error_log_path": ""
+  }
+}

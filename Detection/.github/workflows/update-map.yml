@@ -1,0 +1,78 @@
+name: Update fire map
+
+on:
+  schedule:
+    - cron: "13,43 * * * *"   # twice an hour (UTC); GitHub may run it late
+  workflow_dispatch:           # lets you press "Run workflow" by hand
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: fire-map
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+
+      - name: Keep the weather cache between runs
+        uses: actions/cache@v5
+        with:
+          path: data/weather_now.json
+          key: weather-${{ github.run_id }}
+          restore-keys: weather-
+
+      - name: Download INSAT (the map still updates if this fails)
+        id: insat
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          MOSDAC_USERNAME: ${{ secrets.MOSDAC_USERNAME }}
+          MOSDAC_PASSWORD: ${{ secrets.MOSDAC_PASSWORD }}
+        run: |
+          python ci/write_config.py
+          python mdapi.py --yes
+
+      - name: Build the map
+        env:
+          FIRMS_MAP_KEY: ${{ secrets.FIRMS_MAP_KEY }}
+        run: |
+          mkdir -p data
+          for step in download_firms read_insat forest_mask priority make_map; do
+            python $step.py | tee -a run.log
+          done
+
+      - name: Prepare the website and detection log
+        env:
+          INSAT_OK: ${{ steps.insat.outcome }}
+        run: python ci/publish.py
+
+      - name: Save new detections
+        run: |
+          git config user.name "fire-map-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/log
+          git diff --cached --quiet || (git commit -m "Add detections" && git pull --rebase && git push)
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v5
