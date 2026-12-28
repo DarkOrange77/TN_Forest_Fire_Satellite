@@ -770,7 +770,7 @@ def main():
         print("User Authentication Failure, hence cannot Proceed with Download.")
         return
 
-    remove_existing_insat_files()
+    
     start_time = time.time()
 
     download_complete, download_count, skip_count = fetch_and_download_data(total_files, access_token, refresh_token)
