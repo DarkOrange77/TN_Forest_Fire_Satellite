@@ -64,7 +64,7 @@ data["history_risk"] = data["cell"].map(cells).fillna("None")
 # 2. Seen again: two or more different observations within about 1 km
 once = data[["cell", "source", "time_utc"]].drop_duplicates()
 spread = pd.concat([once.assign(cell=once["cell"] + n) for n in NEIGHBOURS])
-seen = spread.drop_duplicates().groupby("cell").size()
+seen = spread.drop_duplicates(["cell", "source", "time_utc"]).groupby("cell").size()
 data["observations"] = data["cell"].map(seen).fillna(1).astype(int)
 
 # 3. Weather at the centre of each 0.5 degree box
@@ -89,6 +89,8 @@ for column in ["temp", "humidity", "wind_ms", "wind_dir", "dry_days"]:
         for p, t in zip(data["point"], data["time_utc"])]
 
 # 4. Weather score, based on the conditions that mattered in weather_check.py
+weather_columns = ["humidity", "wind_ms", "temp", "dry_days"]
+data["weather_data_complete"] = data[weather_columns].notna().all(axis=1)
 score = (np.select([data["humidity"] < 20, data["humidity"] < 30], [2, 1], 0)
          + (data["wind_ms"] >= 3).astype(int)
          + (data["temp"] >= 35).astype(int)
@@ -98,10 +100,28 @@ severe = score >= 2
 
 # 5. Priority
 high_risk = data["history_risk"] == "High"
+medium_risk = data["history_risk"] == "Medium"
+repeated = data["observations"] >= 2
+urgent = high_risk & severe & repeated
+high = high_risk | repeated | (medium_risk & severe)
 data["priority"] = np.select(
-    [high_risk & severe,
-     high_risk | (data["observations"] >= 2) | ((data["history_risk"] == "Medium") & severe)],
+    [urgent, high],
     ["Urgent", "High"], "Check")
+data["priority_reason"] = np.select(
+    [urgent,
+     high_risk & repeated,
+     high_risk & severe,
+     high_risk,
+     repeated,
+     medium_risk & severe],
+    ["High historical risk, severe weather, and repeat observations",
+     "High historical risk and repeat observations",
+     "High historical risk and severe weather; repeat observation required for Urgent",
+     "High historical risk",
+     "Repeat observations",
+     "Medium historical risk and severe weather"],
+    default="No elevated priority rule triggered")
+data.loc[~data["weather_data_complete"], "priority_reason"] += "; weather data incomplete"
 
 data.drop(columns=["cell", "point"]).to_csv("data/priority_detections.csv", index=False)
 print(data["priority"].value_counts().to_string())

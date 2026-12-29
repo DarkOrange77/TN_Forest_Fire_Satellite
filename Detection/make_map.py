@@ -4,7 +4,8 @@ import geopandas as gpd
 import pandas as pd
 
 FIELDS = ["priority", "history_risk", "observations", "source", "time_ist", "latitude",
-          "longitude", "confidence", "frp", "daynight", "temp", "humidity", "wind_ms", "wind_dir", "dry_days"]
+          "longitude", "confidence", "frp", "daynight", "temp", "humidity", "wind_ms",
+          "wind_dir", "dry_days", "priority_reason", "weather_data_complete"]
 
 PAGE = r"""
 <style>
@@ -22,6 +23,8 @@ PAGE = r"""
 .fm-badge{padding:2px 10px;border-radius:99px;font-weight:700;color:#0B0F14}
 .fm-sat{font:11px ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:6px;padding:2px 6px}
 .fm-dim{color:var(--dim);font-size:11px;margin-top:4px}
+.fm-reason{margin-top:8px;padding:8px;border-left:2px solid var(--accent);
+ background:rgba(255,255,255,.05);color:#CBD5E1}
 .fm-grid{display:grid;gap:6px;margin-top:8px;text-align:center}
 .fm-cell{background:rgba(255,255,255,.06);border-radius:8px;padding:6px 4px;min-width:0}
 .fm-cell b{display:block;font-size:14px;white-space:nowrap}
@@ -64,6 +67,10 @@ window.addEventListener("load", function () {
   function num(v, unit) { return has(v) ? v + unit : "\u2013"; }
   function card(p) {
     var where = p.latitude.toFixed(4) + ", " + p.longitude.toFixed(4);
+    var reason = has(p.priority_reason) ? p.priority_reason : "Not recorded; regenerate priority data.";
+    var weatherStatus = p.weather_data_complete === true || p.weather_data_complete === "True"
+      ? "Complete" : p.weather_data_complete === false || p.weather_data_complete === "False"
+        ? "Incomplete" : "Not recorded";
     var missing = [], extra = "";
     var conf = {l: "Low", n: "Nominal", h: "High"}[p.confidence] ||
                (has(p.confidence) ? p.confidence + " / 100" : null);
@@ -79,9 +86,12 @@ window.addEventListener("load", function () {
     return '<div class="fm"><div class="fm-top"><span class="fm-badge" style="background:' +
       colors[p.priority] + '">' + p.priority + '</span><span class="fm-sat">' + names[p.source] +
       '</span></div><div class="fm-dim">Heat detection, not a confirmed fire</div>' +
+      '<div class="fm-reason"><b>Priority basis:</b> ' + reason + '</div>' +
       '<div class="fm-grid" style="grid-template-columns:1fr 1fr">' +
       cell("Fire history", "Past detections here or next door. None does not mean safe.", p.history_risk) +
       cell("Observations nearby", "Separate observations within about 1 km.", p.observations) + '</div>' +
+      line("Weather inputs", "Whether all required weather values are present; this does not indicate cache freshness.",
+           weatherStatus) +
       line("Seen at (IST)", "Time of the satellite observation.", p.time_ist) +
       line("Coordinates", "Centre of the satellite pixel. The fire may be elsewhere in it.",
            where + '<button class="fm-copy" data-copy="' + where + '" title="Copy">\u29c9</button>') +
