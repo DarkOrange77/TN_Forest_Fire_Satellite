@@ -46,6 +46,7 @@ def daily(hourly):
         u=("u", "mean"), v=("v", "mean"), rain=("precipitation", "sum"))
     d["humidity"] = (100 * vapour(d["dew"]) / vapour(d["temp"])).clip(0, 100).round()
     d["wind_ms"] = np.hypot(d["u"], d["v"]).round(1)
+    d["wind_dir"] = (np.degrees(np.arctan2(-d["u"], -d["v"])) % 360).round()
     wet = d["rain"] >= 1
     d["dry_days"] = (~wet).astype(int).groupby(wet.cumsum()).cumsum()
     return d
@@ -82,7 +83,7 @@ if needed:
         print(f"WARNING: could not update the weather ({type(error).__name__})")
 
 days = {p: daily(cache[p]["hourly"]) for p in data["point"].unique() if p in cache}
-for column in ["temp", "humidity", "wind_ms", "dry_days"]:
+for column in ["temp", "humidity", "wind_ms", "wind_dir", "dry_days"]:
     data[column] = [
         days[p].at[t[:10], column] if p in days and t[:10] in days[p].index else np.nan
         for p, t in zip(data["point"], data["time_utc"])]
